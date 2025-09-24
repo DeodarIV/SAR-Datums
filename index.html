@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Marine Data Input</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    label { display: block; margin-top: 15px; }
+    select, input[type="number"], input[type="datetime-local"], input[type="text"] { width: 200px; }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .error { color: red; }
+    .output { margin-top: 20px; white-space: pre; background: #f4f4f4; padding: 10px; }
+  </style>
+</head>
+<body>
+  <h2>Marine Data Input Form</h2>
+  <form id="marineForm">
+    <label>
+      Start Date & Time:
+      <input type="datetime-local" id="startDateTime" required>
+    </label>
+    <label>
+      Finish Date & Time:
+      <input type="datetime-local" id="finishDateTime" required>
+    </label>
+      <label>Latitude Degrees: <input type="number" id="latDeg" min="-90" max="90" required></label>
+      <label>Latitude Minutes: <input type="number" id="latMin" min="0" max="59" required></label>
+    
+      <label>Longitude Degrees: <input type="number" id="lonDeg" min="-180" max="180" required></label>
+      <label>Longitude Minutes: <input type="number" id="lonMin" min="0" max="59" required></label>
+   
+    <label>
+      Object Level 1:
+      <select id="obj1" required>
+        <option value="">Select</option>
+        <option value="Vessel">Vessel</option>
+        <option value="Buoy">Buoy</option>
+      </select>
+    </label>
+    <label>
+      Object Level 2:
+      <select id="obj2" required>
+        <option value="">Select</option>
+      </select>
+    </label>
+    <label>
+      Object Level 3:
+      <select id="obj3" required>
+        <option value="">Select</option>
+      </select>
+    </label>
+    <label>
+      Wind Direction:
+      <select id="windDir" required>
+        <option value="">Select</option>
+        <option>N</option><option>NE</option><option>E</option><option>SE</option>
+        <option>S</option><option>SW</option><option>W</option><option>NW</option>
+      </select>
+  </label>
+ <label>
+Wind Strength (knots):
+      <input type="number" id="windStrength" min="0" max="150" required>
+    </label>
+    <label>
+      Output Format:
+      <input type="radio" name="format" value="json" checked> JSON
+      <input type="radio" name="format" value="csv"> CSV
+    </label>
+    <div class="error" id="errorMsg"></div>
+    <button type="submit">Generate Output</button>
+    <button type="button" id="downloadBtn" style="display:none;">Download</button>
+  </form>
+  <div class="output" id="output"></div>
+
+  <script>
+    // Sample cascading data
+    const cascadeData = {
+      Vessel: {
+        "Patrol Boat": ["Alpha", "Bravo"],
+        "Rescue Boat": ["Charlie", "Delta"]
+      },
+      Buoy: {
+        "Weather Buoy": ["WX-1", "WX-2"],
+        "Navigation Buoy": ["NAV-1", "NAV-2"]
+      }
+    };
+
+    // Populate Level 2 based on Level 1
+    document.getElementById('obj1').addEventListener('change', function() {
+      const obj2 = document.getElementById('obj2');
+      const obj3 = document.getElementById('obj3');
+      obj2.innerHTML = '<option value="">Select</option>';
+      obj3.innerHTML = '<option value="">Select</option>';
+      if (this.value && cascadeData[this.value]) {
+        Object.keys(cascadeData[this.value]).forEach(key => {
+          obj2.innerHTML += `<option value="${key}">${key}</option>`;
+        });
+      }
+    });
+
+    // Populate Level 3 based on Level 2
+    document.getElementById('obj2').addEventListener('change', function() {
+      const obj1Val = document.getElementById('obj1').value;
+      const obj3 = document.getElementById('obj3');
+      obj3.innerHTML = '<option value="">Select</option>';
+      if (obj1Val && this.value && cascadeData[obj1Val][this.value]) {
+        cascadeData[obj1Val][this.value].forEach(val => {
+          obj3.innerHTML += `<option value="${val}">${val}</option>`;
+        });
+      }
+    });
+
+    // Form submission
+    document.getElementById('marineForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      document.getElementById('errorMsg').textContent = '';
+      document.getElementById('output').textContent = '';
+      document.getElementById('downloadBtn').style.display = 'none';
+
+      // Get values
+      const start = document.getElementById('startDateTime').value;
+      const finish = document.getElementById('finishDateTime').value;
+      if (start >= finish) {
+        document.getElementById('errorMsg').textContent = 'Finish date/time must be after start date/time.';
+        return;
+      }
+      const data = {
+        startDateTime: start,
+        finishDateTime: finish,
+        latitude: {
+          degrees: document.getElementById('latDeg').value,
+          minutes: document.getElementById('latMin').value
+        },
+        longitude: {
+          degrees: document.getElementById('lonDeg').value,
+          minutes: document.getElementById('lonMin').value
+        },
+        object: {
+          level1: document.getElementById('obj1').value,
+          level2: document.getElementById('obj2').value,
+          level3: document.getElementById('obj3').value
+        },
+        wind: {
+          direction: document.getElementById('windDir').value,
+          strength: document.getElementById('windStrength').value
+        }
+      };
+      const format = document.querySelector('input[name="format"]:checked').value;
+
+      let outputStr = '';
+      if (format === 'json') {
+        outputStr = JSON.stringify(data, null, 2);
+      } else {
+        // CSV output
+        const csvHeader = [
+          'startDateTime','finishDateTime',
+          'latDeg','latMin','lonDeg','lonMin',
+          'obj1','obj2','obj3',
+          'windDir','windStrength'
+        ];
+        const csvRow = [
+          data.startDateTime, data.finishDateTime,
+          data.latitude.degrees, data.latitude.minutes,
+          data.longitude.degrees, data.longitude.minutes,
+          data.object.level1, data.object.level2, data.object.level3,
+          data.wind.direction, data.wind.strength
+        ];
+        outputStr = csvHeader.join(',') + '\n' + csvRow.join(',');
+      }
+      document.getElementById('output').textContent = outputStr;
+      document.getElementById('downloadBtn').style.display = 'inline-block';
+
+      // Download handler
+      document.getElementById('downloadBtn').onclick = function() {
+        const blob = new Blob([outputStr], {type: format === 'json' ? 'application/json' : 'text/csv'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = format === 'json' ? 'marine_data.json' : 'marine_data.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      };
+    });
+  </script>
+</body>
+</html>
